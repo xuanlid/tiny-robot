@@ -1,0 +1,1 @@
+import{l as e}from"./theme.Df-4zMya.js";import{O as t,aL as o,u as r,bk as n,aS as s}from"./framework.BR7KCR51.js";const f=t({__name:"empty",setup(c){const a=s([]);return(p,m)=>(o(),r(n(e),{data:a},null,8,["data"]))}});export{f as default};
