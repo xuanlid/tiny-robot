@@ -84,6 +84,104 @@ async function assertAnchorInCapture(page: Page) {
   return root
 }
 
+async function prepareLayoutAsideToggleStates(page: Page): Promise<void> {
+  const root = page.getByTestId('visual-root')
+  await expect(root.getByTestId('layout-toggle-surface')).toBeVisible()
+
+  const leftOpen = root.getByRole('button', { name: 'Collapse navigation', exact: true })
+  const rightClosed = root.getByRole('button', { name: 'Show side panel', exact: true })
+  const disabled = root.getByRole('button', { name: 'Navigation unavailable', exact: true })
+
+  await expect(leftOpen).toBeVisible()
+  await expect(leftOpen).toBeEnabled()
+  await expect(leftOpen).toBeInViewport({ ratio: 1 })
+  await expect(rightClosed).toBeVisible()
+  await expect(rightClosed).toBeEnabled()
+  await expect(rightClosed).toBeInViewport({ ratio: 1 })
+  await expect(disabled).toBeVisible()
+  await expect(disabled).toBeDisabled()
+  await expect(disabled).toBeInViewport({ ratio: 1 })
+}
+
+async function prepareLayoutProxyScrollbarVisible(page: Page): Promise<void> {
+  const root = page.getByTestId('visual-root')
+  const surface = root.getByTestId('layout-proxy-scrollbar-surface')
+  const target = root.getByTestId('layout-proxy-scroll-target')
+  const track = root.locator('[data-tr-layout-scrollbar]')
+  const thumb = root.locator('[data-tr-layout-scrollbar-thumb]')
+
+  await expect(surface).toBeVisible()
+  await expect(target).toBeVisible()
+  await target.evaluate((element) => {
+    element.scrollTop = (element.scrollHeight - element.clientHeight) / 2
+    element.dispatchEvent(new Event('scroll', { bubbles: true }))
+  })
+  await target.hover()
+
+  await expect(track).toBeVisible()
+  await expect(track).toHaveCSS('opacity', '1')
+  await expect
+    .poll(async () => {
+      const box = await thumb.boundingBox()
+      return box?.y ?? 0
+    })
+    .toBeGreaterThan(0)
+
+  const metrics = await target.evaluate((element) => ({
+    scrollTop: element.scrollTop,
+    scrollRange: element.scrollHeight - element.clientHeight,
+  }))
+  expect(metrics.scrollRange).toBeGreaterThan(0)
+  expect(Math.abs(metrics.scrollTop - metrics.scrollRange / 2)).toBeLessThanOrEqual(1)
+
+  const trackBox = await track.boundingBox()
+  const thumbBox = await thumb.boundingBox()
+  expect(trackBox).not.toBeNull()
+  expect(thumbBox).not.toBeNull()
+  expect(thumbBox!.height).toBeGreaterThanOrEqual(36)
+  expect(thumbBox!.height).toBeLessThan(trackBox!.height)
+  expect(thumbBox!.y).toBeGreaterThan(trackBox!.y)
+  expect(thumbBox!.y + thumbBox!.height).toBeLessThan(trackBox!.y + trackBox!.height)
+}
+
+async function prepareLayoutProxyScrollbarDragging(page: Page): Promise<void> {
+  await prepareLayoutProxyScrollbarVisible(page)
+
+  const surface = page.getByTestId('layout-proxy-scrollbar-surface')
+  const target = page.getByTestId('layout-proxy-scroll-target')
+  const thumb = page.locator('[data-tr-layout-scrollbar-thumb]')
+  const beforeScrollTop = await target.evaluate((element) => element.scrollTop)
+  const beforeBox = await thumb.boundingBox()
+  expect(beforeBox).not.toBeNull()
+
+  const startX = beforeBox!.x + beforeBox!.width / 2
+  const startY = beforeBox!.y + beforeBox!.height / 2
+  await page.mouse.move(startX, startY)
+  await page.mouse.down()
+  await page.mouse.move(startX, startY + 48, { steps: 6 })
+
+  await expect(thumb).toHaveCSS('cursor', 'grabbing')
+  await expect(page.locator('body')).toHaveCSS('cursor', 'grabbing')
+  await expect(page.locator('body')).toHaveCSS('user-select', 'none')
+  await expect.poll(() => target.evaluate((element) => element.scrollTop)).toBeGreaterThan(beforeScrollTop)
+
+  const afterBox = await thumb.boundingBox()
+  expect(afterBox).not.toBeNull()
+  expect(afterBox!.y).toBeGreaterThan(beforeBox!.y)
+
+  const activeColor = await surface.evaluate((element) => {
+    const probe = document.createElement('span')
+    probe.style.backgroundColor = 'var(--tr-layout-main-scrollbar-thumb-bg-active)'
+    probe.style.position = 'absolute'
+    probe.style.visibility = 'hidden'
+    element.append(probe)
+    const color = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    return color
+  })
+  await expect(thumb).toHaveCSS('background-color', activeColor)
+}
+
 /**
  * Single source of truth for TinyRobot's cross-framework visual baseline matrix.
  * As components are migrated to React 18 and Angular 20, append `'react'` and `'angular'`
@@ -393,6 +491,36 @@ export const VISUAL_SCENARIOS: readonly VisualScenario[] = [
     themes: ['light', 'dark'],
     viewports: ['desktop'],
     frameworks: ['vue'],
+  },
+  {
+    group: 'layout-nav',
+    component: 'layout-aside-toggle',
+    scenario: 'states',
+    themes: ['light', 'dark'],
+    viewports: ['desktop', 'mobile'],
+    frameworks: ['vue'],
+    pendingBaseline: true,
+    prepare: prepareLayoutAsideToggleStates,
+  },
+  {
+    group: 'layout-nav',
+    component: 'layout-proxy-scrollbar',
+    scenario: 'visible',
+    themes: ['light', 'dark'],
+    viewports: ['desktop', 'mobile'],
+    frameworks: ['vue'],
+    pendingBaseline: true,
+    prepare: prepareLayoutProxyScrollbarVisible,
+  },
+  {
+    group: 'layout-nav',
+    component: 'layout-proxy-scrollbar',
+    scenario: 'dragging',
+    themes: ['light', 'dark'],
+    viewports: ['desktop'],
+    frameworks: ['vue'],
+    pendingBaseline: true,
+    prepare: prepareLayoutProxyScrollbarDragging,
   },
   {
     group: 'layout-nav',

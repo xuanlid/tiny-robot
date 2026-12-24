@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { TrContainer, TrDragOverlay, TrHistory, TrLayout, TrLayoutAsideToggle } from '@opentiny/tiny-robot'
+import {
+  TrContainer,
+  TrDragOverlay,
+  TrHistory,
+  TrLayout,
+  TrLayoutAsideToggle,
+  TrLayoutProxyScrollbar,
+} from '@opentiny/tiny-robot'
 import { MOCK_HISTORY_GROUPS } from './mockData'
 
 defineProps<{
@@ -10,6 +17,7 @@ defineProps<{
 
 const dragZoneRef = ref<HTMLElement | null>(null)
 const dragTarget = ref<HTMLElement | null>(null)
+const scrollTargetRef = ref<HTMLElement | null>(null)
 
 onMounted(() => {
   dragTarget.value = dragZoneRef.value
@@ -105,6 +113,87 @@ onMounted(() => {
         <div style="padding: 16px; height: 100%; background: var(--tr-container-bg-default-2)">
           <div style="font-weight: 600; margin-bottom: 12px">扩展面板</div>
           <div style="font-size: 13px; color: var(--tr-text-secondary)">已连接 2 个 MCP 工具</div>
+        </div>
+      </template>
+    </TrLayout>
+  </section>
+
+  <section
+    v-else-if="component === 'layout-aside-toggle'"
+    style="height: 480px; border: 1px solid var(--tr-border-color-default); border-radius: 12px; overflow: hidden"
+  >
+    <TrLayout
+      data-testid="layout-toggle-surface"
+      mode="normal"
+      :left-aside="{ defaultOpen: true, expandedWidth: 112, collapsedWidth: 40 }"
+      :right-aside="{ defaultOpen: false, expandedWidth: 144, collapsedWidth: 40 }"
+      style="height: 100%; --tr-layout-main-min-width: 0px"
+    >
+      <template #left-aside>
+        <div style="padding: 12px; color: var(--tr-text-secondary); font-size: 13px">Navigation</div>
+      </template>
+      <template #header>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px">
+          <TrLayoutAsideToggle data-testid="layout-toggle-left-open" side="left" />
+          <TrLayoutAsideToggle data-testid="layout-toggle-right-closed" side="right" />
+          <TrLayoutAsideToggle data-testid="layout-toggle-disabled" side="left" disabled>
+            Navigation unavailable
+          </TrLayoutAsideToggle>
+        </div>
+      </template>
+      <template #main>
+        <div style="padding: 16px">
+          <p style="margin: 0 0 8px; font-weight: 600">Aside toggle states</p>
+          <p style="margin: 0; color: var(--tr-text-secondary); font-size: 13px">
+            The left navigation is expanded and the right panel is collapsed.
+          </p>
+        </div>
+      </template>
+      <template #right-aside>
+        <div style="padding: 12px; color: var(--tr-text-secondary); font-size: 13px">Side panel</div>
+      </template>
+    </TrLayout>
+  </section>
+
+  <section
+    v-else-if="component === 'layout-proxy-scrollbar'"
+    style="height: 480px; border: 1px solid var(--tr-border-color-default); border-radius: 12px; overflow: hidden"
+  >
+    <TrLayout
+      data-testid="layout-proxy-scrollbar-surface"
+      mode="normal"
+      style="height: 100%; --tr-layout-main-min-width: 0px"
+    >
+      <template #header>
+        <div style="padding: 12px 16px; font-weight: 600">Layout message history</div>
+      </template>
+      <template #main>
+        <div style="position: relative; height: 100%; overflow: hidden">
+          <div
+            ref="scrollTargetRef"
+            data-testid="layout-proxy-scroll-target"
+            tabindex="0"
+            aria-label="Layout message history"
+            style="height: 100%; overflow: auto; overscroll-behavior: contain"
+          >
+            <div
+              v-for="index in 52"
+              :key="index"
+              style="
+                box-sizing: border-box;
+                display: flex;
+                align-items: center;
+                height: 32px;
+                padding: 0 16px;
+                border-bottom: 1px solid var(--tr-border-color-default);
+                color: var(--tr-text-secondary);
+                font-size: 13px;
+              "
+            >
+              Message {{ index }}
+            </div>
+          </div>
+          <TrLayoutProxyScrollbar :scroll-target="scrollTargetRef" />
         </div>
       </template>
     </TrLayout>
