@@ -11,7 +11,8 @@
     "./tokens.css": "./dist/tokens.css",
     "./anchor.css": "./dist/anchor.css",
     "./model-selector.css": "./dist/model-selector.css",
-    "./src/*": "./src/*"
+    "./src/*": "./src/*",
+    "./layout.css": "./dist/layout.css"
   },
   "files": [
     "dist",

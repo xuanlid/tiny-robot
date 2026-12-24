@@ -1,0 +1,110 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { StrictMode, useEffect, useRef, useState } from 'react'
+import { Layout, LayoutAsideToggle, LayoutProxyScrollbar } from '../src/layout'
+
+afterEach(cleanup)
+
+describe('Layout React adapter', () => {
+  it('keeps controlled sidebar state when the host rejects a request', () => {
+    const onOpenChange = vi.fn()
+    render(
+      <StrictMode>
+        <Layout
+          mode="normal"
+          leftAside={{ open: false }}
+          rightAside={{ defaultOpen: true }}
+          leftAsideContent={<div data-testid="left-content">Left</div>}
+          rightAsideContent={<div data-testid="right-content">Right</div>}
+          header={<LayoutAsideToggle side="left" />}
+          main={<div>Main</div>}
+          onAsideOpenChange={onOpenChange}
+        />
+      </StrictMode>,
+    )
+    const trigger = screen.getByRole('button', { name: 'Expand navigation' })
+    fireEvent.click(trigger)
+    expect(onOpenChange).toHaveBeenCalledWith({ side: 'left', open: true })
+    expect(screen.getByRole('button', { name: 'Expand navigation' })).toBeTruthy()
+    expect(screen.getByTestId('left-content').closest('aside')?.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('updates uncontrolled sidebar state and exposes contextual toggle state', () => {
+    render(
+      <Layout
+        mode="normal"
+        leftAside={{ defaultOpen: false }}
+        leftAsideContent={<div data-testid="left-content">Left</div>}
+        header={<LayoutAsideToggle side="left">{(open) => <span>{open ? 'open' : 'closed'}</span>}</LayoutAsideToggle>}
+        main={<div>Main</div>}
+      />,
+    )
+    const trigger = screen.getByRole('button', { name: 'closed' })
+    expect(screen.getByText('closed')).toBeTruthy()
+    fireEvent.click(trigger)
+    expect(screen.getByRole('button', { name: 'open' })).toBeTruthy()
+    expect(screen.getByText('open')).toBeTruthy()
+    expect(screen.getByTestId('left-content').closest('aside')?.getAttribute('aria-hidden')).toBeNull()
+  })
+
+  it('forwards native toggle clicks before applying the layout action', () => {
+    const onClick = vi.fn()
+    render(
+      <Layout
+        mode="normal"
+        leftAside={{ defaultOpen: false }}
+        leftAsideContent={<div>Left</div>}
+        header={<LayoutAsideToggle side="left" onClick={onClick} />}
+        main={<div>Main</div>}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Expand navigation' }))
+    expect(onClick).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Collapse navigation' })).toBeTruthy()
+  })
+
+  it('keeps floating state within viewport bounds and emits progress', () => {
+    const events: unknown[] = []
+    render(
+      <Layout
+        mode="floating"
+        defaultFloatingState={{ placement: 'top-left', offsetX: 20, offsetY: 20, width: 420, height: 340 }}
+        floatingOptions={{ draggable: true, resizable: true, minWidth: 320, minHeight: 240 }}
+        onFloatingDrag={(detail) => events.push(detail)}
+        main={<div>Main</div>}
+      />,
+    )
+    const drag = document.querySelector('[data-tr-layout-drag-handle]') as HTMLElement
+    expect(drag).toBeTruthy()
+    fireEvent.pointerDown(drag, { pointerId: 1, clientX: 20, clientY: 20, button: 0 })
+    fireEvent.pointerMove(drag, { pointerId: 1, clientX: 1000, clientY: 1000 })
+    fireEvent.pointerUp(drag, { pointerId: 1, clientX: 1000, clientY: 1000 })
+    expect(events.length).toBeGreaterThan(0)
+    const surface = document.querySelector('[data-tr-layout-mode="floating"]') as HTMLElement
+    expect(surface.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth + 1)
+    expect(surface.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight + 1)
+  })
+
+  it('cleans proxy scrollbar target class when the target changes and unmounts', () => {
+    function Host() {
+      const [target, setTarget] = useState<HTMLDivElement | null>(null)
+      const aRef = useRef<HTMLDivElement>(null)
+      useEffect(() => setTarget(aRef.current), [])
+      return (
+        <>
+          <button onClick={() => setTarget(document.querySelector('[data-testid="b"]') as HTMLDivElement)}>
+            switch
+          </button>
+          <div data-testid="a" ref={aRef} />
+          <div data-testid="b" />
+          <LayoutProxyScrollbar scrollTarget={target ?? aRef.current} />
+        </>
+      )
+    }
+    render(<Host />)
+    const a = screen.getByTestId('a')
+    expect(a.classList.contains('tr-layout-proxy-scrollbar-target')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'switch' }))
+    expect(a.classList.contains('tr-layout-proxy-scrollbar-target')).toBe(false)
+  })
+})

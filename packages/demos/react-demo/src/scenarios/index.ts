@@ -2,6 +2,9 @@ import type { ComponentType } from 'react'
 import { InfrastructureScenario } from './InfrastructureScenario'
 import { AnchorScenario } from './AnchorScenario'
 import { ModelSelectorScenario } from './ModelSelectorScenario'
+import { LayoutScenario } from './LayoutScenario'
+import { LayoutAsideToggleScenario } from './LayoutAsideToggleScenario'
+import { LayoutProxyScrollbarScenario } from './LayoutProxyScrollbarScenario'
 
 /**
  * Component harness scenario registry (`/?component=<name>`).
@@ -12,4 +15,7 @@ export const REACT_SCENARIOS: Record<string, ComponentType> = Object.assign(Obje
   infrastructure: InfrastructureScenario,
   anchor: AnchorScenario,
   'model-selector': ModelSelectorScenario,
+  layout: LayoutScenario,
+  'layout-aside-toggle': LayoutAsideToggleScenario,
+  'layout-proxy-scrollbar': LayoutProxyScrollbarScenario,
 })
